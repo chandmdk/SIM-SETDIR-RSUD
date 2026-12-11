@@ -964,7 +964,8 @@ export default function App() {
 
   // Account management handlers (Firebase Auth + Firestore /users/{uid})
   const handleAddAccount = async (
-    data: Omit<UserAccount, 'id' | 'createdAt'>
+    data: Omit<UserAccount, 'id' | 'createdAt'>,
+    options?: { suppressToast?: boolean }
   ): Promise<CreateAccountResult> => {
     if (!currentUser || !canManageUsers(currentUser.role)) {
       return { error: 'Hanya Super Admin atau Sekretaris yang dapat membuat akun.' };
@@ -992,9 +993,11 @@ export default function App() {
         seksiScope: data.seksiScope || 'ALL',
         active: data.active,
       });
-      showToast(
-        `Akun @${data.username} (${data.role}) terdaftar di Firebase Auth & Firestore.`
-      );
+      if (!options?.suppressToast) {
+        showToast(
+          `Akun @${data.username} (${data.role}) terdaftar di Firebase Auth & Firestore.`
+        );
+      }
       return {};
     } catch (err) {
       const formatted = formatFirebaseAuthError(err);
@@ -1629,6 +1632,15 @@ export default function App() {
                     masterUnits={masterUnits}
                     currentUserId={currentUser.id}
                     onAddAccount={handleAddAccount}
+                    onBulkAccountFinish={(createdCount, failedCount) => {
+                      if (createdCount > 0) {
+                        showToast(
+                          failedCount > 0
+                            ? `${createdCount} akun baru berhasil dibuat di Firebase (${failedCount} akun gagal/dilewati).`
+                            : `${createdCount} akun Kasi & Unit berhasil dibuat di Firebase Auth & Firestore.`
+                        );
+                      }
+                    }}
                     onUpdateAccount={handleUpdateAccount}
                     onDeleteAccount={handleDeleteAccount}
                     onSendPasswordReset={handleSendPasswordReset}

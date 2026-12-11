@@ -6,6 +6,7 @@ import {
   Edit3,
   GitBranch,
   KeyRound,
+  Layers,
   Plus,
   Search,
   ShieldCheck,
@@ -26,6 +27,10 @@ import {
   UserRole,
 } from '../types';
 import { FIREBASE_PROJECT_ID, STAFF_EMAIL_DOMAIN, toStaffEmail } from '../firebase';
+import {
+  BulkAccountProvisionModal,
+  buildBulkAccountCandidates,
+} from './BulkAccountProvisionModal';
 
 export interface CreateAccountResult {
   error?: string;
@@ -37,8 +42,10 @@ interface UserManagementModuleProps {
   masterUnits: MasterUnit[];
   currentUserId: string;
   onAddAccount: (
-    account: Omit<UserAccount, 'id' | 'createdAt'>
+    account: Omit<UserAccount, 'id' | 'createdAt'>,
+    options?: { suppressToast?: boolean }
   ) => Promise<CreateAccountResult>;
+  onBulkAccountFinish?: (createdCount: number, failedCount: number) => void;
   onUpdateAccount: (
     userId: string,
     updates: Omit<UserAccount, 'id' | 'createdAt' | 'password'>
@@ -59,6 +66,7 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({
   masterUnits,
   currentUserId,
   onAddAccount,
+  onBulkAccountFinish,
   onUpdateAccount,
   onDeleteAccount,
   onSendPasswordReset,
@@ -68,6 +76,7 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({
   onDeleteMasterUnit,
 }) => {
   const [activeTab, setActiveTab] = useState<'akun' | 'struktur_unit'>('akun');
+  const [showBulkModal, setShowBulkModal] = useState(false);
 
   // Account list filter state
   const [search, setSearch] = useState('');
@@ -83,6 +92,9 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({
   const unitNames = masterUnits.map((u) => u.namaUnit);
   const defaultUnitName = unitNames[0] || 'Instalasi Gawat Darurat (IGD)';
   const existingSuperAdmin = accounts.find((a) => a.role === 'SUPER_ADMIN');
+  const pendingBulkCount = buildBulkAccountCandidates(masterUnits, accounts).filter(
+    (c) => !c.alreadyExists
+  ).length;
 
   // Add account modal state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -546,19 +558,32 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {activeTab === 'akun' ? (
-            <button
-              type="button"
-              onClick={() => {
-                setFormError(null);
-                setShowAddModal(true);
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#3D5552] rounded-xl hover:bg-[#2E423F] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4 text-[#F4C74E]" />
-              <span>Tambah Akun Pengguna</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#1E2F2D] bg-[#FBF5E6] border border-[#CA9A24]/50 rounded-xl hover:bg-[#F5E8C3] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Layers className="w-4 h-4 text-[#9A7110]" />
+                <span>
+                  Generate Akun Massal
+                  {pendingBulkCount > 0 ? ` (${pendingBulkCount})` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormError(null);
+                  setShowAddModal(true);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#3D5552] rounded-xl hover:bg-[#2E423F] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4 text-[#F4C74E]" />
+                <span>Tambah Akun Pengguna</span>
+              </button>
+            </>
           ) : (
             <button
               type="button"
@@ -2058,6 +2083,16 @@ export const UserManagementModule: React.FC<UserManagementModuleProps> = ({
           </div>
         </div>
       )}
+
+      {/* Bulk Account Provisioning Modal (8 Kasi/Kasubbag + All Active Master Units) */}
+      <BulkAccountProvisionModal
+        open={showBulkModal}
+        accounts={accounts}
+        masterUnits={masterUnits}
+        onClose={() => setShowBulkModal(false)}
+        onCreateAccount={onAddAccount}
+        onBulkFinish={onBulkAccountFinish}
+      />
     </div>
   );
 };
