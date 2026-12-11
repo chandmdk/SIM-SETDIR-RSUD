@@ -378,7 +378,7 @@ export const SystemBlueprintView: React.FC<SystemBlueprintViewProps> = ({ reques
                 Di GitHub buka <strong>Settings → Pages</strong>, ubah <strong>Source</strong> menjadi <strong>GitHub Actions</strong>.
               </li>
               <li>
-                GitHub Actions akan otomatis menjalankan <code className="font-mono">npm ci &amp;&amp; npm run build</code> dan menerbitkan web ke <code className="font-mono">https://username.github.io/nama-repo/</code>.
+                GitHub Actions otomatis memasang dependensi (tanpa wajib <code className="font-mono">package-lock.json</code>), menjalankan <code className="font-mono">npm run build</code>, dan menerbitkan web ke <code className="font-mono">https://username.github.io/nama-repo/</code>.
               </li>
             </ol>
           </div>
@@ -395,7 +395,7 @@ export const SystemBlueprintView: React.FC<SystemBlueprintViewProps> = ({ reques
                 Buka <strong>Firebase Console → Authentication → Settings → Authorized domains</strong>.
               </li>
               <li>
-                Klik <strong>Add domain</strong> lalu masukkan <code className="font-mono">username.github.io</code> (atau domain khusus RSUD Anda).
+                Klik <strong>Add domain</strong> lalu masukkan <code className="font-mono">username.github.io</code> (misalnya <code className="font-mono">chandmdk.github.io</code>) atau domain khusus RSUD Anda.
               </li>
               <li>
                 Tinjau kembali <code className="font-mono">firestore.rules</code> sebelum membagikan tautan produksi ke seluruh unit rumah sakit.
