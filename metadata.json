@@ -1,0 +1,6 @@
+{
+  "name": "SIM-SETDIR RSUD",
+  "description": "Dashboard koordinasi eksekutif Sekretaris Direktur rumah sakit dengan pemantauan kinerja unit real-time, validasi berjenjang, analitik kebijakan, arsip digital, backup otomatis, dokumen perancangan sistem, dan paket Google Apps Script.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

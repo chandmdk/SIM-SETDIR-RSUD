@@ -1,0 +1,565 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna dan hak akses RBAC RSUD (tanpa menyimpan kata sandi plaintext).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID pemilik akun",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "username": {
+          "type": "string",
+          "description": "Username pendek pegawai RSUD (contoh: chandra, unit.igd)",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email Firebase Auth (Google atau <username>@simsetdir.rsud.local)",
+          "maxLength": 160
+        },
+        "namaLengkap": {
+          "type": "string",
+          "description": "Nama lengkap pejabat atau petugas RSUD",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "jabatan": {
+          "type": "string",
+          "description": "Jabatan struktural atau fungsional di RSUD",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["SUPER_ADMIN", "SEKRETARIS", "DIREKTUR", "KABID", "KASI", "UNIT"]
+        },
+        "unitScope": {
+          "type": "string",
+          "description": "ALL atau nama instalasi/unit spesifik",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "bidangScope": {
+          "type": "string",
+          "description": "ALL atau salah satu dari 3 Bidang/Bagian resmi RSUD",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "seksiScope": {
+          "type": "string",
+          "description": "ALL atau salah satu dari 8 Seksi/Sub Bagian resmi RSUD",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Status aktif akun pegawai"
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "description": "Tanggal pembuatan akun untuk tampilan UI",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan dokumen"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir"
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "email",
+        "namaLengkap",
+        "jabatan",
+        "role",
+        "unitScope",
+        "bidangScope",
+        "seksiScope",
+        "active",
+        "createdAtLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UnitRequest": {
+      "title": "UnitRequest",
+      "description": "Tiket pengajuan kendala dan kebutuhan unit rumah sakit lintas 5 jenjang validasi.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "rowNumber": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID pembuat tiket pengajuan",
+          "maxLength": 128
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tanggal": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "pelapor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "jabatan": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "asalInstalasiRaw": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "instalasi": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bidang": {
+          "type": "string",
+          "enum": [
+            "Bidang Pelayanan Kesehatan",
+            "Bidang Sarana Prasarana dan SDM",
+            "Bagian Tata Usaha"
+          ]
+        },
+        "seksi": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kendala": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "kebutuhan": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "namaKasi": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "masukanKasi": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "namaKabid": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "masukanKabid": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "catatanSekretaris": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "disposisiDirektur": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "keputusanDirektur": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kategori": {
+          "type": "string",
+          "enum": [
+            "Alkes & Medis",
+            "SIM RS & IT",
+            "SDM & Kompetensi",
+            "Sarpras & Fasilitas",
+            "SOP & Kebijakan",
+            "Farmasi & Logistik"
+          ]
+        },
+        "targetAnggaran": {
+          "type": "string",
+          "enum": [
+            "Anggaran 2026",
+            "RBA 2027",
+            "Non-Anggaran / SOP",
+            "Evaluasi Anggaran"
+          ]
+        },
+        "prioritas": {
+          "type": "string",
+          "enum": ["Kritis", "Tinggi", "Sedang"]
+        },
+        "butuhKebijakanDirektur": {
+          "type": "boolean"
+        },
+        "arahDirektur": {
+          "type": "string",
+          "enum": ["BELUM_DITENTUKAN", "PERLU_KEPUTUSAN", "CUKUP_DIKETAHUI"]
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "DIAJUKAN_UNIT",
+            "ANALISIS_KASI",
+            "VALIDASI_KABID",
+            "VERIFIKASI_SEKRETARIS",
+            "DISPOSISI_DIREKTUR",
+            "SELESAI"
+          ]
+        },
+        "auditTrail": {
+          "type": "array",
+          "description": "Riwayat jejak audit terbatas maksimal 30 entri terbaru"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "rowNumber",
+        "ownerId",
+        "timestamp",
+        "tanggal",
+        "pelapor",
+        "jabatan",
+        "asalInstalasiRaw",
+        "instalasi",
+        "bidang",
+        "seksi",
+        "kendala",
+        "kebutuhan",
+        "namaKasi",
+        "masukanKasi",
+        "namaKabid",
+        "masukanKabid",
+        "catatanSekretaris",
+        "disposisiDirektur",
+        "keputusanDirektur",
+        "kategori",
+        "targetAnggaran",
+        "prioritas",
+        "butuhKebijakanDirektur",
+        "arahDirektur",
+        "stage",
+        "auditTrail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RequestAuditLog": {
+      "title": "RequestAuditLog",
+      "description": "Catatan audit immutable di bawah subkoleksi tiket pengajuan.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "requestId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["SUPER_ADMIN", "SEKRETARIS", "DIREKTUR", "KABID", "KASI", "UNIT"]
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "timestampLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "requestId",
+        "actorUid",
+        "actor",
+        "role",
+        "action",
+        "note",
+        "timestampLabel",
+        "createdAt"
+      ]
+    },
+    "ArchiveDocument": {
+      "title": "ArchiveDocument",
+      "description": "Dokumen arsip digital RSUD (Nota Dinas, SOP, Kepdir, RBA, Berita Acara).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "nomorDokumen": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "judul": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "kategori": {
+          "type": "string",
+          "enum": ["Nota Dinas", "SOP", "Kepdir / Perdir", "Dokumen RBA", "Berita Acara"]
+        },
+        "unitTerkait": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "tingkatAkses": {
+          "type": "string",
+          "enum": ["Umum RS", "Internal Bidang", "Terbatas Direksi"]
+        },
+        "tanggalTerbit": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "penanggungJawab": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "linkedRequestIds": {
+          "type": "array",
+          "description": "Daftar ID tiket terkait (maksimal 20 item)"
+        },
+        "ukuranFile": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "ringkasan": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "statusDokumen": {
+          "type": "string",
+          "enum": ["Draft", "Review Sekretaris", "Disahkan Direktur"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "nomorDokumen",
+        "judul",
+        "kategori",
+        "unitTerkait",
+        "tingkatAkses",
+        "tanggalTerbit",
+        "penanggungJawab",
+        "linkedRequestIds",
+        "ukuranFile",
+        "ringkasan",
+        "statusDokumen",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SystemNotification": {
+      "title": "SystemNotification",
+      "description": "Notifikasi koordinasi otomatis berbasis peran.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "requestId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "targetRoles": {
+          "type": "array",
+          "description": "Maksimal 6 peran penerima notifikasi"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "urgent", "success"]
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "createdBy",
+        "timestamp",
+        "title",
+        "message",
+        "targetRoles",
+        "severity",
+        "read",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MasterUnit": {
+      "title": "MasterUnit",
+      "description": "Daftar resmi Unit/Instalasi RSUD yang terpetakan ke Bidang/Bagian dan Seksi/Sub Bagian.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "namaUnit": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bidang": {
+          "type": "string",
+          "enum": [
+            "Bidang Pelayanan Kesehatan",
+            "Bidang Sarana Prasarana dan SDM",
+            "Bagian Tata Usaha"
+          ]
+        },
+        "seksi": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "namaUnit", "bidang", "seksi", "createdAt", "updatedAt"]
+    },
+    "SystemMeta": {
+      "title": "SystemMeta",
+      "description": "Dokumen sentinel status inisialisasi data awal RSUD di Firestore.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean"
+        },
+        "seededBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "requestCount": {
+          "type": "number"
+        },
+        "archiveCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seeded", "seededBy", "requestCount", "archiveCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil akun & hak akses RBAC pegawai RSUD. Hanya pemilik atau Super Admin/Sekretaris yang dapat membaca; hanya Super Admin/Sekretaris (atau bootstrap owner email terverifikasi) yang dapat menulis."
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/UnitRequest" },
+      "description": "Tiket pengajuan kendala dan kebutuhan unit RSUD dengan pembatasan visibilitas per Bidang, Seksi, dan Unit."
+    },
+    "/requests/{requestId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/RequestAuditLog" },
+      "description": "Subkoleksi log audit immutable per tiket pengajuan (Master Gate terhubung ke parent /requests/{requestId})."
+    },
+    "/archives/{archiveId}": {
+      "schema": { "$ref": "#/entities/ArchiveDocument" },
+      "description": "Repositori Arsip Digital RSUD dengan pembatasan tingkatAkses (Umum RS, Internal Bidang, Terbatas Direksi)."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/SystemNotification" },
+      "description": "Notifikasi koordinasi real-time yang disaring berdasarkan peran penerima."
+    },
+    "/masterUnits/{unitId}": {
+      "schema": { "$ref": "#/entities/MasterUnit" },
+      "description": "Master daftar unit/instalasi dan pemetaan 3 Bidang & 8 Seksi resmi RSUD."
+    },
+    "/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/SystemMeta" },
+      "description": "Dokumen sentinel metadata seperti /meta/seedState untuk mencegah duplikasi muat data awal."
+    }
+  }
+}

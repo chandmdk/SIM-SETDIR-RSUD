@@ -1,0 +1,589 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // PILLAR 0: GLOBAL DEFAULT DENY SAFETY NET
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL PRIMITIVES & IDENTITY HELPERS (ZERO CUSTOM CLAIMS)
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'chandramuhammadk@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function userDocExists() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveStaff() {
+      return isBootstrappedAdmin() || (userDocExists() && currentUserDoc().active == true);
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() ||
+        (userDocExists() && currentUserDoc().active == true && currentUserDoc().role == 'SUPER_ADMIN');
+    }
+
+    function isAdminOrSecretary() {
+      return isBootstrappedAdmin() ||
+        (userDocExists() && currentUserDoc().active == true &&
+          (currentUserDoc().role == 'SUPER_ADMIN' || currentUserDoc().role == 'SEKRETARIS'));
+    }
+
+    function isExecutive() {
+      return isBootstrappedAdmin() ||
+        (userDocExists() && currentUserDoc().active == true &&
+          currentUserDoc().role in ['SUPER_ADMIN', 'SEKRETARIS', 'DIREKTUR']);
+    }
+
+    function hasRole(targetRole) {
+      return userDocExists() && currentUserDoc().active == true && currentUserDoc().role == targetRole;
+    }
+
+    // =========================================================================
+    // DOMAIN ENUM & BOUNDARY HELPERS
+    // =========================================================================
+    function isValidRole(val) {
+      return val in ['SUPER_ADMIN', 'SEKRETARIS', 'DIREKTUR', 'KABID', 'KASI', 'UNIT'];
+    }
+
+    function isValidBidang(val) {
+      return val in [
+        'Bidang Pelayanan Kesehatan',
+        'Bidang Sarana Prasarana dan SDM',
+        'Bagian Tata Usaha'
+      ];
+    }
+
+    function isValidKategori(val) {
+      return val in [
+        'Alkes & Medis',
+        'SIM RS & IT',
+        'SDM & Kompetensi',
+        'Sarpras & Fasilitas',
+        'SOP & Kebijakan',
+        'Farmasi & Logistik'
+      ];
+    }
+
+    function isValidTargetAnggaran(val) {
+      return val in [
+        'Anggaran 2026',
+        'RBA 2027',
+        'Non-Anggaran / SOP',
+        'Evaluasi Anggaran'
+      ];
+    }
+
+    function isValidPrioritas(val) {
+      return val in ['Kritis', 'Tinggi', 'Sedang'];
+    }
+
+    function isValidArahDirektur(val) {
+      return val in ['BELUM_DITENTUKAN', 'PERLU_KEPUTUSAN', 'CUKUP_DIKETAHUI'];
+    }
+
+    function isValidStage(val) {
+      return val in [
+        'DIAJUKAN_UNIT',
+        'ANALISIS_KASI',
+        'VALIDASI_KABID',
+        'VERIFIKASI_SEKRETARIS',
+        'DISPOSISI_DIREKTUR',
+        'SELESAI'
+      ];
+    }
+
+    function isValidArchiveCategory(val) {
+      return val in ['Nota Dinas', 'SOP', 'Kepdir / Perdir', 'Dokumen RBA', 'Berita Acara'];
+    }
+
+    function isValidAccessLevel(val) {
+      return val in ['Umum RS', 'Internal Bidang', 'Terbatas Direksi'];
+    }
+
+    function isValidArchiveStatus(val) {
+      return val in ['Draft', 'Review Sekretaris', 'Disahkan Direktur'];
+    }
+
+    function isValidSeverity(val) {
+      return val in ['info', 'warning', 'urgent', 'success'];
+    }
+
+    function isBoundedAuditTrail(arr) {
+      return arr is list && arr.size() <= 30 &&
+        (arr.size() == 0 || (arr[0] is map && arr[0].keys().hasAll(['id', 'timestamp', 'actor', 'role', 'action', 'note'])));
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 64));
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINTS (PILLAR 2: ANTI-UPDATE-GAP)
+    // =========================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'email', 'namaLengkap', 'jabatan',
+          'role', 'unitScope', 'bidangScope', 'seksiScope',
+          'active', 'createdAtLabel', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'username', 'email', 'namaLengkap', 'jabatan',
+          'role', 'unitScope', 'bidangScope', 'seksiScope',
+          'active', 'createdAtLabel', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 64 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.namaLengkap is string && data.namaLengkap.size() >= 2 && data.namaLengkap.size() <= 120 &&
+        data.jabatan is string && data.jabatan.size() >= 2 && data.jabatan.size() <= 160 &&
+        isValidRole(data.role) &&
+        data.unitScope is string && data.unitScope.size() >= 1 && data.unitScope.size() <= 120 &&
+        data.bidangScope is string && data.bidangScope.size() >= 1 && data.bidangScope.size() <= 120 &&
+        data.seksiScope is string && data.seksiScope.size() >= 1 && data.seksiScope.size() <= 120 &&
+        data.active is bool &&
+        data.createdAtLabel is string && data.createdAtLabel.size() <= 32 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUnitRequest(data) {
+      return data.keys().hasAll([
+          'id', 'rowNumber', 'ownerId', 'timestamp', 'tanggal', 'pelapor', 'jabatan',
+          'asalInstalasiRaw', 'instalasi', 'bidang', 'seksi', 'kendala', 'kebutuhan',
+          'namaKasi', 'masukanKasi', 'namaKabid', 'masukanKabid',
+          'catatanSekretaris', 'disposisiDirektur', 'keputusanDirektur',
+          'kategori', 'targetAnggaran', 'prioritas', 'butuhKebijakanDirektur',
+          'arahDirektur', 'stage', 'auditTrail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'rowNumber', 'ownerId', 'timestamp', 'tanggal', 'pelapor', 'jabatan',
+          'asalInstalasiRaw', 'instalasi', 'bidang', 'seksi', 'kendala', 'kebutuhan',
+          'namaKasi', 'masukanKasi', 'namaKabid', 'masukanKabid',
+          'catatanSekretaris', 'disposisiDirektur', 'keputusanDirektur',
+          'kategori', 'targetAnggaran', 'prioritas', 'butuhKebijakanDirektur',
+          'arahDirektur', 'stage', 'auditTrail', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.rowNumber is number && data.rowNumber >= 0 && data.rowNumber <= 100000 &&
+        isValidId(data.ownerId) &&
+        data.timestamp is string && data.timestamp.size() <= 40 &&
+        data.tanggal is string && data.tanggal.size() <= 32 &&
+        data.pelapor is string && data.pelapor.size() >= 1 && data.pelapor.size() <= 120 &&
+        data.jabatan is string && data.jabatan.size() <= 160 &&
+        data.asalInstalasiRaw is string && data.asalInstalasiRaw.size() <= 160 &&
+        data.instalasi is string && data.instalasi.size() >= 1 && data.instalasi.size() <= 120 &&
+        isValidBidang(data.bidang) &&
+        data.seksi is string && data.seksi.size() >= 1 && data.seksi.size() <= 120 &&
+        data.kendala is string && data.kendala.size() >= 1 && data.kendala.size() <= 4000 &&
+        data.kebutuhan is string && data.kebutuhan.size() >= 1 && data.kebutuhan.size() <= 4000 &&
+        data.namaKasi is string && data.namaKasi.size() <= 160 &&
+        data.masukanKasi is string && data.masukanKasi.size() <= 3000 &&
+        data.namaKabid is string && data.namaKabid.size() <= 160 &&
+        data.masukanKabid is string && data.masukanKabid.size() <= 3000 &&
+        data.catatanSekretaris is string && data.catatanSekretaris.size() <= 3000 &&
+        data.disposisiDirektur is string && data.disposisiDirektur.size() <= 3000 &&
+        data.keputusanDirektur is string && data.keputusanDirektur.size() <= 120 &&
+        isValidKategori(data.kategori) &&
+        isValidTargetAnggaran(data.targetAnggaran) &&
+        isValidPrioritas(data.prioritas) &&
+        data.butuhKebijakanDirektur is bool &&
+        isValidArahDirektur(data.arahDirektur) &&
+        isValidStage(data.stage) &&
+        isBoundedAuditTrail(data.auditTrail) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, parentRequestId) {
+      return data.keys().hasAll([
+          'id', 'requestId', 'actorUid', 'actor', 'role', 'action', 'note', 'timestampLabel', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'requestId', 'actorUid', 'actor', 'role', 'action', 'note', 'timestampLabel', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.requestId == parentRequestId &&
+        data.actorUid == request.auth.uid &&
+        data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 120 &&
+        isValidRole(data.role) &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 200 &&
+        data.note is string && data.note.size() <= 3000 &&
+        data.timestampLabel is string && data.timestampLabel.size() <= 40 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidArchiveDocument(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'nomorDokumen', 'judul', 'kategori', 'unitTerkait',
+          'tingkatAkses', 'tanggalTerbit', 'penanggungJawab', 'linkedRequestIds',
+          'ukuranFile', 'ringkasan', 'statusDokumen', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'nomorDokumen', 'judul', 'kategori', 'unitTerkait',
+          'tingkatAkses', 'tanggalTerbit', 'penanggungJawab', 'linkedRequestIds',
+          'ukuranFile', 'ringkasan', 'statusDokumen', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.nomorDokumen is string && data.nomorDokumen.size() >= 1 && data.nomorDokumen.size() <= 120 &&
+        data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 300 &&
+        isValidArchiveCategory(data.kategori) &&
+        data.unitTerkait is string && data.unitTerkait.size() >= 1 && data.unitTerkait.size() <= 160 &&
+        isValidAccessLevel(data.tingkatAkses) &&
+        data.tanggalTerbit is string && data.tanggalTerbit.size() <= 32 &&
+        data.penanggungJawab is string && data.penanggungJawab.size() >= 1 && data.penanggungJawab.size() <= 120 &&
+        isBoundedStringList(data.linkedRequestIds, 20) &&
+        data.ukuranFile is string && data.ukuranFile.size() <= 40 &&
+        data.ringkasan is string && data.ringkasan.size() <= 3000 &&
+        isValidArchiveStatus(data.statusDokumen) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'id', 'createdBy', 'timestamp', 'title', 'message',
+          'targetRoles', 'severity', 'read', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'createdBy', 'timestamp', 'title', 'message', 'requestId',
+          'targetRoles', 'severity', 'read', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.createdBy) &&
+        data.timestamp is string && data.timestamp.size() <= 40 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 1500 &&
+        (!('requestId' in data) || (data.requestId is string && data.requestId.size() <= 64)) &&
+        data.targetRoles is list && data.targetRoles.size() >= 1 && data.targetRoles.size() <= 6 &&
+        data.targetRoles.hasOnly(['SUPER_ADMIN', 'SEKRETARIS', 'DIREKTUR', 'KABID', 'KASI', 'UNIT']) &&
+        isValidSeverity(data.severity) &&
+        data.read is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMasterUnit(data) {
+      return data.keys().hasAll(['id', 'namaUnit', 'bidang', 'seksi', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'namaUnit', 'bidang', 'seksi', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.namaUnit is string && data.namaUnit.size() >= 2 && data.namaUnit.size() <= 120 &&
+        isValidBidang(data.bidang) &&
+        data.seksi is string && data.seksi.size() >= 2 && data.seksi.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSystemMeta(data) {
+      return data.keys().hasAll(['seeded', 'seededBy', 'requestCount', 'archiveCount', 'updatedAt']) &&
+        data.keys().hasOnly(['seeded', 'seededBy', 'requestCount', 'archiveCount', 'updatedAt']) &&
+        data.seeded is bool &&
+        data.seededBy == request.auth.uid &&
+        data.requestCount is number && data.requestCount >= 0 && data.requestCount <= 100000 &&
+        data.archiveCount is number && data.archiveCount >= 0 && data.archiveCount <= 100000 &&
+        data.updatedAt == request.time;
+    }
+
+    // =========================================================================
+    // REQUEST ACCESS HELPERS (SHARED BY /requests & /requests/{id}/auditLogs)
+    // =========================================================================
+    function canReadRequestData(reqData) {
+      return isExecutive() ||
+        (hasRole('KABID') && (currentUserDoc().bidangScope == 'ALL' || reqData.bidang == currentUserDoc().bidangScope)) ||
+        (hasRole('KASI') && (currentUserDoc().seksiScope == 'ALL' || reqData.seksi == currentUserDoc().seksiScope)) ||
+        (hasRole('UNIT') && (currentUserDoc().unitScope == 'ALL' || reqData.instalasi == currentUserDoc().unitScope));
+    }
+
+    // =========================================================================
+    // COLLECTION 1: /users/{userId} (PII ISOLATED)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdminOrSecretary());
+      allow list: if isSignedIn() && isAdminOrSecretary();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isBootstrappedAdmin() && isOwner(userId) && incoming().role == 'SUPER_ADMIN') ||
+          (isAdminOrSecretary() && (incoming().role != 'SUPER_ADMIN' || isSuperAdmin()))
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdminOrSecretary() &&
+            (incoming().role != 'SUPER_ADMIN' || existing().role == 'SUPER_ADMIN' || isSuperAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'email', 'namaLengkap', 'jabatan', 'role',
+              'unitScope', 'bidangScope', 'seksiScope', 'active', 'updatedAt'
+            ])) ||
+          (isOwner(userId) && isActiveStaff() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['namaLengkap', 'jabatan', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && isAdminOrSecretary() && !isOwner(userId) &&
+        (existing().role != 'SUPER_ADMIN' || isSuperAdmin());
+    }
+
+    // =========================================================================
+    // COLLECTION 2: /requests/{requestId} (5-TIER WORKFLOW + RBAC SCOPED)
+    // =========================================================================
+    match /requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && canReadRequestData(existing());
+      allow list: if isSignedIn() && canReadRequestData(existing());
+
+      allow create: if isSignedIn() &&
+        isValidId(requestId) &&
+        isValidUnitRequest(incoming()) &&
+        incoming().id == requestId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdminOrSecretary() ||
+          (isActiveStaff() &&
+            currentUserDoc().role in ['UNIT', 'KASI', 'KABID'] &&
+            incoming().stage == 'DIAJUKAN_UNIT' &&
+            incoming().arahDirektur == 'BELUM_DITENTUKAN' &&
+            (currentUserDoc().role != 'UNIT' || currentUserDoc().unitScope == 'ALL' || incoming().instalasi == currentUserDoc().unitScope))
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(requestId) &&
+        isValidUnitRequest(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdminOrSecretary() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'instalasi', 'bidang', 'seksi', 'namaKasi', 'masukanKasi',
+              'namaKabid', 'masukanKabid', 'catatanSekretaris',
+              'disposisiDirektur', 'keputusanDirektur', 'kategori',
+              'targetAnggaran', 'prioritas', 'butuhKebijakanDirektur',
+              'arahDirektur', 'stage', 'auditTrail', 'updatedAt'
+            ])) ||
+          (existing().stage != 'SELESAI' &&
+            hasRole('KASI') &&
+            (currentUserDoc().seksiScope == 'ALL' || existing().seksi == currentUserDoc().seksiScope) &&
+            incoming().stage in ['ANALISIS_KASI', 'DIAJUKAN_UNIT'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'namaKasi', 'masukanKasi', 'targetAnggaran', 'prioritas',
+              'stage', 'auditTrail', 'updatedAt'
+            ])) ||
+          (existing().stage != 'SELESAI' &&
+            hasRole('KABID') &&
+            (currentUserDoc().bidangScope == 'ALL' || existing().bidang == currentUserDoc().bidangScope) &&
+            incoming().stage in ['VALIDASI_KABID', 'ANALISIS_KASI'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'namaKabid', 'masukanKabid', 'targetAnggaran', 'prioritas',
+              'stage', 'auditTrail', 'updatedAt'
+            ])) ||
+          (existing().stage != 'SELESAI' &&
+            hasRole('DIREKTUR') &&
+            incoming().stage in ['DISPOSISI_DIREKTUR', 'SELESAI', 'VERIFIKASI_SEKRETARIS'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'disposisiDirektur', 'keputusanDirektur', 'targetAnggaran',
+              'prioritas', 'arahDirektur', 'stage', 'auditTrail', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isSignedIn() && isValidId(requestId) && isSuperAdmin();
+
+      // SUBCOLLECTION: /requests/{requestId}/auditLogs/{logId} (MASTER GATE)
+      match /auditLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(requestId) && isValidId(logId) &&
+          exists(/databases/$(database)/documents/requests/$(requestId)) &&
+          canReadRequestData(get(/databases/$(database)/documents/requests/$(requestId)).data);
+
+        allow list: if isSignedIn() && isValidId(requestId) &&
+          exists(/databases/$(database)/documents/requests/$(requestId)) &&
+          canReadRequestData(get(/databases/$(database)/documents/requests/$(requestId)).data);
+
+        allow create: if isSignedIn() &&
+          isValidId(requestId) &&
+          isValidId(logId) &&
+          isValidAuditLog(incoming(), requestId) &&
+          exists(/databases/$(database)/documents/requests/$(requestId)) &&
+          canReadRequestData(get(/databases/$(database)/documents/requests/$(requestId)).data);
+
+        allow update, delete: if false;
+      }
+    }
+
+    // =========================================================================
+    // COLLECTION 3: /archives/{archiveId} (TIERED ACCESS LEVEL)
+    // =========================================================================
+    match /archives/{archiveId} {
+      allow get: if isSignedIn() && isValidId(archiveId) && (
+        isExecutive() ||
+        ((hasRole('KABID') || hasRole('KASI')) && existing().tingkatAkses in ['Umum RS', 'Internal Bidang']) ||
+        (hasRole('UNIT') && existing().tingkatAkses == 'Umum RS')
+      );
+
+      allow list: if isSignedIn() && (
+        isExecutive() ||
+        ((hasRole('KABID') || hasRole('KASI')) && existing().tingkatAkses in ['Umum RS', 'Internal Bidang']) ||
+        (hasRole('UNIT') && existing().tingkatAkses == 'Umum RS')
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(archiveId) &&
+        isValidArchiveDocument(incoming()) &&
+        incoming().id == archiveId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isExecutive() || hasRole('KABID'));
+
+      allow update: if isSignedIn() &&
+        isValidId(archiveId) &&
+        isValidArchiveDocument(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdminOrSecretary() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nomorDokumen', 'judul', 'kategori', 'unitTerkait', 'tingkatAkses',
+              'tanggalTerbit', 'penanggungJawab', 'linkedRequestIds', 'ukuranFile',
+              'ringkasan', 'statusDokumen', 'updatedAt'
+            ])) ||
+          (existing().statusDokumen != 'Disahkan Direktur' &&
+            hasRole('DIREKTUR') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['statusDokumen', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(archiveId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION 4: /notifications/{notifId} (ROLE-TARGETED)
+    // =========================================================================
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (
+        isAdminOrSecretary() ||
+        (isActiveStaff() && currentUserDoc().role in existing().targetRoles)
+      );
+
+      allow list: if isSignedIn() && (
+        isAdminOrSecretary() ||
+        (isActiveStaff() && currentUserDoc().role in existing().targetRoles)
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(notifId) &&
+        isValidNotification(incoming()) &&
+        incoming().id == notifId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isActiveStaff();
+
+      allow update: if isSignedIn() &&
+        isValidId(notifId) &&
+        isValidNotification(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdminOrSecretary() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])) ||
+          (isActiveStaff() &&
+            currentUserDoc().role in existing().targetRoles &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(notifId) && isAdminOrSecretary();
+    }
+
+    // =========================================================================
+    // COLLECTION 5: /masterUnits/{unitId} (OFFICIAL 3-BIDANG & 8-SEKSI MASTER)
+    // =========================================================================
+    match /masterUnits/{unitId} {
+      allow get: if isSignedIn() && isValidId(unitId) && isActiveStaff() && isValidBidang(existing().bidang);
+      allow list: if isSignedIn() && isActiveStaff() && isValidBidang(existing().bidang);
+
+      allow create: if isSignedIn() &&
+        isValidId(unitId) &&
+        isValidMasterUnit(incoming()) &&
+        incoming().id == unitId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdminOrSecretary();
+
+      allow update: if isSignedIn() &&
+        isValidId(unitId) &&
+        isValidMasterUnit(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdminOrSecretary() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['namaUnit', 'bidang', 'seksi', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(unitId) && isAdminOrSecretary();
+    }
+
+    // =========================================================================
+    // COLLECTION 6: /meta/{metaId} (SEED SENTINEL)
+    // =========================================================================
+    match /meta/{metaId} {
+      allow get: if isSignedIn() && isValidId(metaId) && isAdminOrSecretary();
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(metaId) &&
+        isValidSystemMeta(incoming()) &&
+        isAdminOrSecretary();
+
+      allow update: if isSignedIn() &&
+        isValidId(metaId) &&
+        isValidSystemMeta(incoming()) &&
+        isAdminOrSecretary() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'seededBy', 'requestCount', 'archiveCount', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

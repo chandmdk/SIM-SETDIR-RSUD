@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-backdrop: #DCE7E6;
+  --color-canvas: #EDF2F1;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F4F7F6;
+  --color-border-hairline: #DDE6E4;
+  --color-forest: #3D5552;
+  --color-forest-deep: #344946;
+  --color-forest-hover: #2E423F;
+  --color-gold: #CA9A24;
+  --color-gold-deep: #B5871B;
+  --color-gold-soft: #FBF5E6;
+  --color-ink-primary: #1E2F2D;
+  --color-ink-secondary: #516663;
+  --color-ink-muted: #7B8E8B;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink-primary);
+    background-color: var(--color-backdrop);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature curved cutout active sidebar item extending seamlessly into #EDF2F1 canvas */
+.sidebar-nav-active {
+  position: relative;
+  background-color: #EDF2F1;
+  color: #3D5552;
+  border-top-left-radius: 9999px;
+  border-bottom-left-radius: 9999px;
+}
+
+.sidebar-nav-active::before,
+.sidebar-nav-active::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+
+.sidebar-nav-active::before {
+  top: -22px;
+  border-bottom-right-radius: 22px;
+  box-shadow: 10px 10px 0 10px #EDF2F1;
+}
+
+.sidebar-nav-active::after {
+  bottom: -22px;
+  border-top-right-radius: 22px;
+  box-shadow: 10px -10px 0 10px #EDF2F1;
+}
+
+/* Ticket-style notched divider for Priority Queue card */
+.ticket-divider {
+  position: relative;
+  border-top: 1.5px dashed #DCE5E3;
+}
+
+.ticket-divider::before,
+.ticket-divider::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: #EDF2F1;
+}
+
+.ticket-divider::before {
+  left: -24px;
+}
+
+.ticket-divider::after {
+  right: -24px;
+}
+
+/* Subtle organic custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #B9C8C5;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8FA39F;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #1E2F2D !important;
+  }
+}
