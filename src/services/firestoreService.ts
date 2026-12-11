@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
+  buildFirestoreError,
   db,
   extractUsernameFromEmail,
   handleFirestoreError,
@@ -273,8 +274,9 @@ export function subscribeUsers(
       onData(list);
     },
     (err) => {
-      if (onError) onError(err);
-      else handleFirestoreError(err, OperationType.LIST, 'users');
+      const formatted = buildFirestoreError(err, OperationType.LIST, 'users');
+      if (onError) onError(formatted);
+      else throw formatted;
     }
   );
 }
@@ -309,8 +311,9 @@ export function subscribeRequests(
       onData(list);
     },
     (err) => {
-      if (onError) onError(err);
-      else handleFirestoreError(err, OperationType.LIST, 'requests');
+      const formatted = buildFirestoreError(err, OperationType.LIST, 'requests');
+      if (onError) onError(formatted);
+      else throw formatted;
     }
   );
 }
@@ -365,8 +368,9 @@ export function subscribeArchives(
       onData(list);
     },
     (err) => {
-      if (onError) onError(err);
-      else handleFirestoreError(err, OperationType.LIST, 'archives');
+      const formatted = buildFirestoreError(err, OperationType.LIST, 'archives');
+      if (onError) onError(formatted);
+      else throw formatted;
     }
   );
 }
@@ -408,8 +412,9 @@ export function subscribeNotifications(
       onData(list);
     },
     (err) => {
-      if (onError) onError(err);
-      else handleFirestoreError(err, OperationType.LIST, 'notifications');
+      const formatted = buildFirestoreError(err, OperationType.LIST, 'notifications');
+      if (onError) onError(formatted);
+      else throw formatted;
     }
   );
 }
@@ -418,7 +423,11 @@ export function subscribeMasterUnits(
   onData: (units: MasterUnit[]) => void,
   onError?: (err: unknown) => void
 ): Unsubscribe {
-  const q = query(collection(db, 'masterUnits'), limit(100));
+  const q = query(
+    collection(db, 'masterUnits'),
+    where('bidang', 'in', BIDANG_LIST),
+    limit(100)
+  );
   return onSnapshot(
     q,
     (snapshot) => {
@@ -436,8 +445,9 @@ export function subscribeMasterUnits(
       onData(list);
     },
     (err) => {
-      if (onError) onError(err);
-      else handleFirestoreError(err, OperationType.LIST, 'masterUnits');
+      const formatted = buildFirestoreError(err, OperationType.LIST, 'masterUnits');
+      if (onError) onError(formatted);
+      else throw formatted;
     }
   );
 }

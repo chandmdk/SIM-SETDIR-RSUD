@@ -1,5 +1,7 @@
 import React from 'react';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { signOut } from 'firebase/auth';
+import { AlertTriangle, LogOut, RefreshCw } from 'lucide-react';
+import { auth } from '../firebase';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -60,6 +62,16 @@ export class ErrorBoundary extends React.Component<
     window.location.reload();
   };
 
+  handleSignOut = async () => {
+    try {
+      await signOut(auth);
+    } catch {
+      // ignore sign-out errors and force clean reload
+    } finally {
+      window.location.reload();
+    }
+  };
+
   render() {
     if (this.state.hasError) {
       return (
@@ -92,7 +104,15 @@ export class ErrorBoundary extends React.Component<
               {this.state.errorMessage}
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={this.handleSignOut}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#394E4B] bg-[#F2F6F5] border border-[#D4E0DE] rounded-xl hover:bg-[#E7F0EE] transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Keluar / Ganti Akun</span>
+              </button>
               <button
                 type="button"
                 onClick={this.handleReload}

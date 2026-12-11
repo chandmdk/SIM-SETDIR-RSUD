@@ -543,7 +543,14 @@ service cloud.firestore {
     // =========================================================================
     match /masterUnits/{unitId} {
       allow get: if isSignedIn() && isValidId(unitId) && isActiveStaff() && isValidBidang(existing().bidang);
-      allow list: if isSignedIn() && isActiveStaff() && isValidBidang(existing().bidang);
+      allow list: if isSignedIn() && (
+        isAdminOrSecretary() ||
+        (isActiveStaff() && existing().bidang in [
+          'Bidang Pelayanan Kesehatan',
+          'Bidang Sarana Prasarana dan SDM',
+          'Bagian Tata Usaha'
+        ])
+      );
 
       allow create: if isSignedIn() &&
         isValidId(unitId) &&
